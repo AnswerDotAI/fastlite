@@ -7,7 +7,7 @@ name = "fastlite"
 dynamic = ["version"]
 description = "A bit of extra usability for sqlite"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python', 'sqlite', 'sql']
