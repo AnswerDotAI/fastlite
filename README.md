@@ -15,16 +15,17 @@
 from fastlite import *
 from fastcore.utils import *
 from fastcore.net import urlsave
+from tempfile import TemporaryDirectory
 ```
 
-We demonstrate `fastlite`‘s features here using the ’chinook’ sample database.
+The examples modify the Chinook sample database, so we download a fresh copy into a temporary directory.
 
 ``` python
 url = 'https://github.com/lerocha/chinook-database/raw/master/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite'
-path = Path('chinook.sqlite')
-if not path.exists(): urlsave(url, path)
+tmpdir = TemporaryDirectory()
+path = urlsave(url, tmpdir.name)
 
-db = database("chinook.sqlite")
+db = database(path)
 ```
 
 Databases have a `t` property that lists all tables:
@@ -496,23 +497,19 @@ diagram(db.t['Artist','Album','Track','Genre','MediaType'], size=8, ratio=0.4)
 
 ### Importing CSV/TSV/etc
 
-<div class="prose" markdown="1">
-
 ------------------------------------------------------------------------
 
-<a href="https://github.com/AnswerDotAI/fastlite/blob/main/fastlite/core.py#LNone" target="_blank" style="float:right; font-size:smaller">source</a>
+<a href="https://github.com/AnswerDotAI/fastlite/blob/main/fastlite/core.py#L232" target="_blank" style="float:right; font-size:smaller">source</a>
 
 ### Database.import_file
 
 ``` python
 def import_file(
-    table_name, file, format:NoneType=None, pk:NoneType=None, alter:bool=False
+    table_name, file, format=None, pk=None, alter:bool=False
 ):
 ```
 
 *Import path or handle `file` to new table `table_name`*
-
-</div>
 
 You can pass a file name, string, bytes, or open file handle to `import_file` to import a CSV:
 
