@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://AnswerDotAI.github.io/fastlite/test_upsert.html</loc>
+    <lastmod>2026-11-29T23:55:13.344Z</lastmod>
+  </url>
+  <url>
+    <loc>https://AnswerDotAI.github.io/fastlite/core.html</loc>
+    <lastmod>2026-11-29T23:55:13.178Z</lastmod>
+  </url>
+<url>
+    <loc>https://AnswerDotAI.github.io/fastlite/index.html</loc>
+    <lastmod>2026-11-29T23:55:13.053Z</lastmod>
+  </url>
+<url>
+    <loc>https://AnswerDotAI.github.io/fastlite/test_insert.html</loc>
+    <lastmod>2026-11-29T23:55:12.893Z</lastmod>
+  </url>
+<url>
+    <loc>https://AnswerDotAI.github.io/fastlite/test_update.html</loc>
+    <lastmod>2026-11-29T23:55:12.800Z</lastmod>
+  </url>
+</urlset>
