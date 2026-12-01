@@ -18,9 +18,9 @@ dependencies = ['fastcore>=1.12.27', 'apswutils>=0.1.2']
 Repository = "https://github.com/AnswerDotAI/fastlite"
 Documentation = "https://AnswerDotAI.github.io/fastlite"
 
-[project.entry-points.nbdev]
-fastlite = "fastlite._modidx:d"
 
+[project.entry-points.fastship]
+fastlite = "fastlite._modidx:d"
 [project.optional-dependencies]
 dev = ['graphviz']
 
@@ -30,11 +30,27 @@ version = {attr = "fastlite.__version__"}
 [tool.setuptools.packages.find]
 include = ["fastlite"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py"]
+
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+math = "dollars"
+title = "fastlite"
+site-url = "https://AnswerDotAI.github.io/fastlite"
+description = "A bit of extra usability for sqlite"
+open-graph = true
+toc = true
+exclude = ["chinook.sqlite", "db_dc.py"]
+
+[tool.fastship.twitter-card]
+card-style = "summary"
+creator = "@jeremyphoward"
+site = "@jeremyphoward"
+
+[[tool.fastship.tools]]
+icon = "github"
+href = "https://github.com/AnswerDotAI/fastlite"
+label = "GitHub"

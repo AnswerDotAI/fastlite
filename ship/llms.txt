@@ -4,7 +4,7 @@
 
 ## Docs
 
-- [Fastlite docs](https://answerdotai.github.io/fastlite/index.html.md): Fastlite docs home page
+- [Fastlite docs](https://answerdotai.github.io/fastlite/index.md): Fastlite docs home page
 - [apswutils docs](https://answerdotai.github.io/apswutils/): apswutils docs
 - [sqlite-utils docs](https://sqlite-utils.datasette.io/en/stable/_sources/python-api.rst.txt): Full sqlite-utils documentation
 
