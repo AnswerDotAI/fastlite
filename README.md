@@ -573,7 +573,7 @@ diagram(db.t['Artist','Album','Track','Genre','MediaType'], size=8, ratio=0.4)
 
 ### Importing CSV/TSV/etc
 
----
+[source](https://github.com/AnswerDotAI/fastlite/blob/main/fastlite/core.py#L232)
 
 ### Database.import\_file
 

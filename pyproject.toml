@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fastlite"
-dynamic = ["version"]
 description = "A bit of extra usability for sqlite"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python', 'sqlite', 'sql']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=1.12.27', 'apswutils>=0.1.2']
+version = "0.2.5"
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/fastlite"
@@ -23,9 +23,6 @@ Documentation = "https://AnswerDotAI.github.io/fastlite"
 fastlite = "fastlite._modidx:d"
 [project.optional-dependencies]
 dev = ['graphviz']
-
-[tool.setuptools.dynamic]
-version = {attr = "fastlite.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["fastlite"]
