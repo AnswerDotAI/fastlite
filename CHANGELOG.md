@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.5
+
+### Bug Fixes
+
+- Apply row scopes to entire filters ([#80](https://github.com/AnswerDotAI/fastlite/pull/80)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.4
 
 ### Bugs Squashed
@@ -186,4 +193,3 @@
 ## 0.0.1
 
 - Initial release
-
