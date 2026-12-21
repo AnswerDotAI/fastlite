@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.6
+
+### Bug Fixes
+
+- Prevent upserts from changing rows outside the table scope ([#81](https://github.com/AnswerDotAI/fastlite/pull/81)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.5
 
 ### Bug Fixes
