@@ -36,10 +36,9 @@ def get_last(self:Table,
     else:
         row = self.result[-1] if len(self.result) else {}
     if not row:
-        self.last_pk = None
-        self.last_rowid = None
+        self.last_pk = self.last_rowid = None
         return {}
-    vals = [row[pk] for pk in self.pks]
+    vals = [row.get(pk, self.last_rowid) for pk in self.pks]
     self.last_pk = vals[0] if len(vals)==1 else vals
     if as_cls and hasattr(self,'cls'): row = self.cls(**row)
     return row
@@ -56,33 +55,35 @@ def ids_and_rows_where(
     select: str = '*', # Comma-separated list of columns to select - defaults to ``*``
 ) -> Generator[Tuple[Any, Dict], None, None]:
     "Like `.rows_where()` but returns `(rowid, row)` pairs."
-    #cs = [c.name for c in self.columns]
-    #select = ",".join("[{}]".format(c) for c in cs)
     select = "_rowid_ as __rid, " + select
-    for row in self.rows_where(select=select, where=where, where_args=where_args, order_by=order_by, limit=limit, offset=offset):
+    for row in self.rows_where(where, where_args, order_by, select, limit, offset):
         yield row.pop('__rid'), row
 
 @patch
 def get(self:Table, pk_values: list|tuple|str|int, as_cls:bool=True, xtra:dict|None=None, default:Any=UNSET)->Any:
     if not isinstance(pk_values, (list, tuple)): pk_values = [pk_values]
-    last_pk = pk_values[0] if len(self.pks) == 1 else pk_values
-    if not xtra: xtra = getattr(self, 'xtra_id', {})
-    vals = list(pk_values) + list(xtra.values())
-    pks = self.pks + list(xtra.keys())
-    if len(pks)!=len(vals): raise NotFoundError(f"Need {len(pks)} pk")
-    wheres = ["[{}] = ?".format(pk_name) for pk_name in pks]
-    item = first(self.ids_and_rows_where(" and ".join(wheres), vals))
+    pks = self.pks
+    if len(pks)!=len(pk_values): raise NotFoundError(f"Need {len(pks)} pk")
+    scope = xtra or getattr(self, 'xtra_id', {})
+    where = [f"[{k}] = ?" for k in pks] + [f"[{k}] is ?" for k in scope]
+    item = first(self.ids_and_rows_where(" and ".join(where), [*pk_values, *scope.values()]))
     if not item:
         if default is UNSET: raise NotFoundError()
         return default
     rid,row = item
-    self.last_pk,self.last_rowid = last_pk,rid
+    self.last_pk = pk_values[0] if len(pks)==1 else pk_values
+    self.last_rowid = rid
     if as_cls and hasattr(self,'cls'): row = self.cls(**row)
     return row
 
 @patch
 def __getitem__(self:Table, pk_values): return self.get(pk_values)
 
+def _merge_columns(args, key):
+    "Keep APSW options separate from column keywords."
+    args.pop('self')
+    args[key] = {**(args[key] or {}), **args.pop('kwargs')}
+    return args
 
 @patch
 def create(
@@ -94,12 +95,7 @@ def create(
     if_not_exists: bool = False, replace: bool = False, ignore: bool = False,
     transform: bool = False, strict: bool = False,
     **kwargs):
-    if not columns: columns={}
-    columns = {**columns, **kwargs}
-    return self._orig_create(
-        columns, pk=pk, foreign_keys=foreign_keys, column_order=column_order, not_null=not_null,
-        defaults=defaults, hash_id=hash_id, hash_id_columns=hash_id_columns, extracts=extracts,
-        if_not_exists=if_not_exists, replace=replace, ignore=ignore, transform=transform, strict=strict)
+    return self._orig_create(**_merge_columns(locals(), 'columns'))
 
 @patch
 def transform(
@@ -110,12 +106,7 @@ def transform(
     foreign_keys: ForeignKeysType|None=None,
     column_order: List[str]|None=None, keep_table: str|None=None,
     **kwargs) -> Table:
-    if not types: types={}
-    types = {**types, **kwargs}
-    return self._orig_transform(
-            types=types, rename=rename, drop=drop, pk=pk, not_null=not_null, defaults=defaults,
-            drop_foreign_keys=drop_foreign_keys, add_foreign_keys=add_foreign_keys, foreign_keys=foreign_keys,
-            column_order=column_order, keep_table=keep_table)
+    return self._orig_transform(**_merge_columns(locals(), 'types'))
 
 @patch
 def transform_sql(
@@ -126,25 +117,18 @@ def transform_sql(
     foreign_keys: ForeignKeysType|None=None,
     column_order: List[str]|None=None, keep_table: str|None=None,
     **kwargs) -> List[str]:
-    if not types: types={}
-    types = {**types, **kwargs}
-    return self._orig_transform_sql(
-            types=types, rename=rename, drop=drop, pk=pk, not_null=not_null, defaults=defaults,
-            drop_foreign_keys=drop_foreign_keys, add_foreign_keys=add_foreign_keys, foreign_keys=foreign_keys,
-            column_order=column_order, keep_table=keep_table)
+    return self._orig_transform_sql(**_merge_columns(locals(), 'types'))
 
-def _process_row(row):
-    if row is None: return {}
-    return {k:(v.value if isinstance(v, Enum) else v) for k,v in asdict(row).items() if v is not UNSET}
+def _process_row(row, extra=None):
+    data = asdict(row) if row is not None else {}
+    if extra: data = data | extra
+    return {k:(v.value if isinstance(v, Enum) else v) for k,v in data.items() if v is not UNSET}
 
 @patch
 def update(self:Table, updates: dict|None=None, pk_values: list|tuple|str|int|float|None=None,
            alter: bool=False, conversions: dict|None=None, xtra:dict|None=None, **kwargs) -> Any:
-    if not updates: updates={}
-    updates = _process_row(updates)
-    if not xtra: xtra = getattr(self, 'xtra_id', {})
-    updates = {**updates, **kwargs, **xtra}
-    updates = _process_row(updates)
+    scope = xtra or getattr(self, 'xtra_id', {})
+    updates = _process_row(updates, kwargs | scope)
     if not updates: return {}
     if pk_values is None: pk_values = [updates[o] for o in self.pks]
     self._orig_update(pk_values, updates=updates, alter=alter, conversions=conversions)
@@ -168,19 +152,21 @@ def insert_all(
     strict: opt_bool=DEFAULT,
     upsert:bool=False, analyze:bool=False, xtra:dict|None=None,
     **kwargs) -> Table:
-    if not xtra: xtra = getattr(self,'xtra_id',{})
-    records = [_process_row(o) for o in records]
-    records = [x for x in records if x]
-    if not any(records):
-        self.result = []
-        return self
-    records = [{**o, **xtra} for o in records]
-    return self._orig_insert_all(
-        records=records, pk=pk, foreign_keys=foreign_keys, column_order=column_order, not_null=not_null,
-        defaults=defaults, batch_size=batch_size, hash_id=hash_id, hash_id_columns=hash_id_columns, alter=alter,
-        ignore=ignore, replace=replace, truncate=truncate, extracts=extracts, conversions=conversions,
-        columns=columns, strict=strict, upsert=upsert, analyze=analyze)
+    return _insert_all(**locals())
 
+def _insert_all(self, records, xtra, kwargs, **options):
+    scope = xtra or getattr(self, 'xtra_id', {})
+    rows = [row | scope for r in records if (row := _process_row(r))]
+    if rows: return self._orig_insert_all(rows, **options)
+    self.result = []
+    return self
+
+def _write(self, record, kwargs, pk, upsert=False, **options):
+    row = _process_row(record) | kwargs
+    if not row: return {}
+    if upsert and pk is DEFAULT: pk = self.pks
+    self.insert_all([row], pk=pk, upsert=upsert, **options)
+    return self.get_last(legacy=False)
 
 @patch
 def insert(
@@ -199,14 +185,7 @@ def insert(
     columns: Union[Dict[str, Any], Default, None]=DEFAULT,
     strict: opt_bool=DEFAULT,
     **kwargs) -> Any:
-    record = _process_row(record)
-    record = {**record, **kwargs}
-    if not record: return {}
-    self._orig_insert(
-        record=record, pk=pk, foreign_keys=foreign_keys, column_order=column_order, not_null=not_null,
-        defaults=defaults, hash_id=hash_id, hash_id_columns=hash_id_columns, alter=alter, ignore=ignore,
-        replace=replace, extracts=extracts, conversions=conversions, columns=columns, strict=strict)
-    return self.get_last(legacy=False)
+    return _write(**locals())
 
 
 @patch
@@ -224,15 +203,7 @@ def upsert(
     columns: Union[Dict[str, Any], Default, None]=DEFAULT,
     strict: Union[bool, Default]|None=DEFAULT,
     **kwargs) -> Any:
-    record = _process_row(record)
-    record = {**record, **kwargs}
-    if not record: return {}
-    if pk==DEFAULT: pk=self.pks
-    self._orig_upsert(
-        record=record, pk=pk, foreign_keys=foreign_keys, column_order=column_order, not_null=not_null,
-        defaults=defaults, hash_id=hash_id, hash_id_columns=hash_id_columns, alter=alter,
-        extracts=extracts, conversions=conversions, columns=columns, strict=strict)
-    return self.get_last(legacy=False)
+    return _write(upsert=True, **locals())
 
 
 @patch
@@ -250,9 +221,4 @@ def lookup(
     columns: Dict[str, Any]|None=None,
     strict: bool|None = False,
     **kwargs):
-    if not lookup_values: lookup_values={}
-    lookup_values = {**lookup_values, **kwargs}
-    return self._orig_lookup(
-        lookup_values=lookup_values, extra_values=extra_values, pk=pk, foreign_keys=foreign_keys,
-        column_order=column_order, not_null=not_null, defaults=defaults, extracts=extracts,
-        conversions=conversions, columns=columns, strict=strict)
+    return self._orig_lookup(**_merge_columns(locals(), 'lookup_values'))

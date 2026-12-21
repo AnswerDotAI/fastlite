@@ -16,6 +16,7 @@ from inspect import get_annotations
 from fastcore.utils import *
 from fastcore.xml import highlight
 from fastcore.xtras import hl_md, dataclass_src
+from apsw import format_sql_value
 from apswutils.db import *
 from apswutils.utils import rows_from_file,TypeTracker,Format
 from apswutils.db import NotFoundError
@@ -64,17 +65,11 @@ class _ColsGetter:
         return _Col(self.tbl.name, k)
 
 @patch(as_prop=True)
-def c(self:Table): return _ColsGetter(self)
-
-@patch(as_prop=True)
-def c(self:View): return _ColsGetter(self)
+def c(self:Table|View): return _ColsGetter(self)
 
 # %% #0517df13
 @patch
-def __str__(self:Table): return f'"{self.name}"'
-
-@patch
-def __str__(self:View): return f'"{self.name}"'
+def __str__(self:Table|View): return f'"{self.name}"'
 
 # %% #e01bfada
 @patch
@@ -82,13 +77,10 @@ def q(self:Database, sql: str, params=None):
     return list(self.query(sql, params=params))
 
 # %% #9ea731e1
-def _get_flds(tbl): 
-    return [(k, v|None, field(default=UNSET))
-            for k,v in tbl.columns_dict.items()]
-
-def _dataclass(self:Table, store=True, suf='')->type:
-    "Create a `dataclass` with the types and defaults of this table"
-    res = make_dataclass(self.name.title()+suf, _get_flds(self))
+def _dataclass(self:Table|View, store=True, suf='')->type:
+    "Create a `dataclass` with the types and defaults of this table or view"
+    fields = [(k, v|None, field(default=UNSET)) for k,v in self.columns_dict.items()]
+    res = make_dataclass(self.name.title()+suf, fields)
     flexiclass(res)
     if store: self.cls = res
     return res
@@ -98,15 +90,15 @@ Table.dataclass = _dataclass
 # %% #259ce2f4
 def all_dcs(db, with_views=False, store=True, suf=''):
     "dataclasses for all objects in `db`"
-    return [o.dataclass(store=store, suf=suf) for o in list(db.t) + (db.views if with_views else [])]
+    return [_dataclass(o, store, suf) for o in list(db.t) + (db.views if with_views else [])]
 
 # %% #1e4d3e9b
 def create_mod(db, mod_fn, with_views=False, store=True, suf=''):
     "Create module for dataclasses for `db`"
     mod_fn = str(mod_fn)
     if not mod_fn.endswith('.py'): mod_fn+='.py'
-    dcs = all_dcs(db, with_views, store=store, suf=suf)
-    strlist = ', '.join([f'"{o.__name__}"' for o in dcs])
+    dcs = all_dcs(db, with_views, store, suf)
+    strlist = ', '.join(f'"{o.__name__}"' for o in dcs)
     with open(mod_fn, 'w') as f:
         print(f'__all__ = [{strlist}]', file=f)
         print('from dataclasses import dataclass', file=f)
@@ -122,7 +114,7 @@ def link_dcs(self:Database, mod):
 # %% #18fc6235
 @patch
 def __call__(
-    self:Table,
+    self:Table|View,
     where:str|None=None,  # SQL where fragment to use, for example `id > ?`
     where_args: Iterable|dict|NoneType=None, # Parameters to use with `where`; iterable for `id>?`, or dict for `id>:id`
     order_by: str|None=None, # Column or fragment of SQL to order by
@@ -134,22 +126,20 @@ def __call__(
     xtra:dict|None=None, # Extra constraints
     **kwargs)->list:
     "Shortcut for `rows_where` or `pks_and_rows_where`, depending on `with_pk`"
-    f = getattr(self, 'pks_and_rows_where' if with_pk else 'rows_where')
-    if not xtra: xtra = getattr(self, 'xtra_id', {})
-    if xtra:
-        xw = ' and '.join(f"[{k}] = {v!r}" for k,v in xtra.items())
-        where = f'{xw} and {where}' if where else xw
-    res = f(where=where, where_args=where_args, order_by=order_by, limit=limit, offset=offset, select=select, **kwargs)
+    f = self.pks_and_rows_where if with_pk else self.rows_where
+    if xtra := xtra or getattr(self, 'xtra_id', None):
+        scope = ' and '.join(f"[{k}] is {format_sql_value(v)}" for k,v in xtra.items())
+        where = f'{scope} and ({where})' if where else scope
+    res = f(where, where_args, order_by, limit=limit, offset=offset, select=select, **kwargs)
     if as_cls and hasattr(self,'cls'):
         if with_pk: res = ((k,self.cls(**v)) for k,v in res)
         else: res = (self.cls(**o) for o in res)
     return list(res)
-View.__call__ = Table.__call__
 
 # %% #eb545526
 @patch
 def selectone(
-    self:Table,
+    self:Table|View,
     where:str|None=None,  # SQL where fragment to use, for example `id > ?`
     where_args: Iterable|dict|NoneType=None, # Parameters to use with `where`; iterable for `id>?`, or dict for `id>:id`
     select:str = "*", # Comma-separated list of columns to select
@@ -161,7 +151,6 @@ def selectone(
     if len(res)==0: raise NotFoundError
     elif len(res) > 1: raise ValueError(f"Not unique: {len(res)} results")
     return res[0]
-View.selectone = Table.selectone
 
 # %% #331d2d43
 @patch
