@@ -150,14 +150,13 @@ def insert_all(
     conversions: Union[Dict[str, str], Default, None]=DEFAULT,
     columns: Union[Dict[str, Any], Default, None]=DEFAULT,
     strict: opt_bool=DEFAULT,
-    upsert:bool=False, analyze:bool=False, xtra:dict|None=None,
-    **kwargs) -> Table:
+    upsert:bool=False, analyze:bool=False, xtra:dict|None=None)->Table:
     return _insert_all(**locals())
 
-def _insert_all(self, records, xtra, kwargs, **options):
+def _insert_all(self, records, xtra, **options):
     scope = xtra or getattr(self, 'xtra_id', {})
     rows = [row | scope for r in records if (row := _process_row(r))]
-    if rows: return self._orig_insert_all(rows, **options)
+    if rows: return self._orig_insert_all(rows, upsert_scope=scope.keys() if options['upsert'] else (), **options)
     self.result = []
     return self
 

@@ -145,7 +145,7 @@ def selectone(
     select:str = "*", # Comma-separated list of columns to select
     as_cls:bool=True, # Convert returned dict to stored dataclass?
     xtra:dict|None=None, # Extra constraints
-    **kwargs)->list:
+)->list:
     "Shortcut for `__call__` that returns exactly one item"
     res = self(where=where, where_args=where_args, select=select, as_cls=as_cls, xtra=xtra, limit=2)
     if len(res)==0: raise NotFoundError
