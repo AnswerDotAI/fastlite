@@ -11,7 +11,7 @@ license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "info@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python', 'sqlite', 'sql']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
-dependencies = ['fastcore>=1.12.27', 'apswutils>=0.1.3']
+dependencies = ['fastcore>=1.12.27', 'apswutils>=0.1.4']
 version = "0.2.7"
 
 [project.urls]
