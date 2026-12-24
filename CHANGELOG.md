@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.7
+
+### Bug Fixes
+
+- Preserve existing column types on CSV import and enforce scoped updates in SQL ([#82](https://github.com/AnswerDotAI/fastlite/pull/82)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.6
 
 ### Bug Fixes
