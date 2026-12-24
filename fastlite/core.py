@@ -204,31 +204,29 @@ def create(
     strict=False,  # Apply STRICT mode to table
 ):
     "Create table from `cls`, default name to snake-case version of class name"
+    options = {k:v for k,v in locals().items() if k not in ('self', 'cls', 'name')}
     flexiclass(cls)
     if name is None: name = camel2snake(cls.__name__)
     typs = {o.name: get_typ(o.type) for o in fields(cls)}
-    res = self.create_table(
-        name, typs, defaults=defaults,
-        pk=pk, foreign_keys=foreign_keys, column_order=column_order, not_null=not_null,
-        hash_id=hash_id, hash_id_columns=hash_id_columns, extracts=extracts, transform=transform,
-        if_not_exists=if_not_exists, replace=replace, ignore=ignore, strict=strict)
+    res = self.create_table(name, typs, **options)
     res.cls = cls
     return res
 
 # %% #b6324e91
 @patch
 def import_file(self:Database, table_name, file, format=None, pk=None, alter=False):
-    "Import path or handle `file` to new table `table_name`"
+    "Import a path, binary stream, or data (`str` or `bytes`) into `table_name`."
     if isinstance(file, str): file = file.encode()
     if isinstance(file, bytes): file = io.BytesIO(file)
-    with maybe_open(file) as fp: rows, format_used = rows_from_file(fp, format=format)
-    tracker = TypeTracker()
-    rows = tracker.wrap(rows)
     tbl = self[table_name]
-    tbl.insert_all(rows, alter=alter)
-    tbl.transform(types=tracker.types)
-    if pk: tbl.transform(pk=pk)
-    return tbl
+    with maybe_open(file, 'rb') as fp:
+        rows, _ = rows_from_file(fp, format=format)
+        if tbl.exists():
+            tbl.insert_all(rows, alter=alter)
+            return tbl.transform(pk=pk) if pk and listify(pk)!=tbl.pks else tbl
+        tracker = TypeTracker()
+        records = list(tracker.wrap(rows))
+    return tbl.insert_all(records, columns=tracker.types, pk=pk, alter=alter)
 
 # %% #cbf7f84d
 def _edge(tbl):

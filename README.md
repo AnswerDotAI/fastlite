@@ -573,7 +573,7 @@ diagram(db.t['Artist','Album','Track','Genre','MediaType'], size=8, ratio=0.4)
 
 ### Importing CSV/TSV/etc
 
-[source](https://github.com/AnswerDotAI/fastlite/blob/main/fastlite/core.py#L220)
+[source](https://github.com/AnswerDotAI/fastlite/blob/main/fastlite/core.py#L217)
 
 ### Database.import\_file
 
@@ -583,7 +583,7 @@ def import_file(
 ):
 ```
 
-*Import path or handle `file` to new table `table_name`*
+*Import a path, binary stream, or data (`str` or `bytes`) into `table_name`.*
 
 You can pass a file name, string, bytes, or open file handle to `import_file` to import a CSV:
 
