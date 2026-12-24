@@ -81,7 +81,6 @@ def _dataclass(self:Table|View, store=True, suf='')->type:
     "Create a `dataclass` with the types and defaults of this table or view"
     fields = [(k, v|None, field(default=UNSET)) for k,v in self.columns_dict.items()]
     res = make_dataclass(self.name.title()+suf, fields)
-    flexiclass(res)
     if store: self.cls = res
     return res
 
