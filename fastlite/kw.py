@@ -1,6 +1,8 @@
 from dataclasses import MISSING
 from typing import Any,Union,Tuple,List,Iterable
 from fastcore.utils import *
+from fastcore.meta import delegates
+from inspect import signature
 from apswutils.db import Database,Table,DEFAULT,ForeignKeysType,Default,Queryable,NotFoundError
 from apsw import SQLError, Connection
 from enum import Enum
@@ -159,64 +161,29 @@ def _insert_all(self, records, xtra, **options):
     if not rows: return self._orig_insert_all(())
     return self._orig_insert_all(rows, upsert_scope=scope.keys() if options['upsert'] else (), **options)
 
-def _write(self, record, kwargs, pk, upsert=False, **options):
-    row = _process_row(record) | kwargs
-    if not row: return {}
-    if upsert and pk is DEFAULT: pk = self.pks
-    self.insert_all([row], pk=pk, upsert=upsert, **options)
+def _with_fields(write, record, args, kwargs):
+    params = signature(write).parameters
+    options, fields = partition_dict(kwargs, lambda k,v: k in params)
+    if fields: record = (asdict(record) if record is not None else {}) | fields
+    return write(record, *args, **options)
+
+@patch
+@delegates(Table.insert, keep=True)
+def insert(self:Table, record=None, pk=DEFAULT, *args, **kwargs) -> Any:
+    "Insert a record with optional column keywords and return the inserted row."
+    _with_fields(self._orig_insert, record, (pk, *args), kwargs)
     return self.get_last(legacy=False)
 
 @patch
-def insert(
-    self:Table,
-    record: Dict[str, Any]=None, pk=DEFAULT, foreign_keys=DEFAULT,
-    column_order: Union[List[str], Default, None]=DEFAULT,
-    not_null: Union[Iterable[str], Default, None]=DEFAULT,
-    defaults: Union[Dict[str, Any], Default, None]=DEFAULT,
-    hash_id: Union[str, Default, None]=DEFAULT,
-    hash_id_columns: Union[Iterable[str], Default, None]=DEFAULT,
-    alter: opt_bool=DEFAULT,
-    ignore: opt_bool=DEFAULT,
-    replace: opt_bool=DEFAULT,
-    extracts: Union[Dict[str, str], List[str], Default, None]=DEFAULT,
-    conversions: Union[Dict[str, str], Default, None]=DEFAULT,
-    columns: Union[Dict[str, Any], Default, None]=DEFAULT,
-    strict: opt_bool=DEFAULT,
-    **kwargs) -> Any:
-    return _write(**locals())
-
+@delegates(Table.upsert, keep=True)
+def upsert(self:Table, record=None, pk=DEFAULT, *args, **kwargs) -> Any:
+    "Insert or update a record by primary key and return the row."
+    if pk is DEFAULT: pk = self.pks
+    _with_fields(self._orig_upsert, record, (pk, *args), kwargs)
+    return self.get_last(legacy=False)
 
 @patch
-def upsert(
-    self:Table,
-    record:Any=None, pk=DEFAULT, foreign_keys=DEFAULT,
-    column_order: Union[List[str], Default, None]=DEFAULT,
-    not_null: Union[Iterable[str], Default, None]=DEFAULT,
-    defaults: Union[Dict[str, Any], Default, None]=DEFAULT,
-    hash_id: Union[str, Default]|None=DEFAULT,
-    hash_id_columns: Union[Iterable[str], Default, None]=DEFAULT,
-    alter: Union[bool, Default]|None=DEFAULT,
-    extracts: Union[Dict[str, str], List[str], Default, None]=DEFAULT,
-    conversions: Union[Dict[str, str], Default, None]=DEFAULT,
-    columns: Union[Dict[str, Any], Default, None]=DEFAULT,
-    strict: Union[bool, Default]|None=DEFAULT,
-    **kwargs) -> Any:
-    return _write(upsert=True, **locals())
-
-
-@patch
-def lookup(
-    self:Table,
-    lookup_values: Dict[str, Any],
-    extra_values: Dict[str, Any]|None=None,
-    pk: str|None = "id",
-    foreign_keys: ForeignKeysType|None=None,
-    column_order: List[str]|None=None,
-    not_null: Iterable[str]|None=None,
-    defaults: Dict[str, Any]|None=None,
-    extracts: Union[Dict[str, str], List[str], None]=None,
-    conversions: Dict[str, str]|None=None,
-    columns: Dict[str, Any]|None=None,
-    strict: bool|None = False,
-    **kwargs):
-    return self._orig_lookup(**_merge_columns(locals(), 'lookup_values'))
+@delegates(Table.lookup, keep=True)
+def lookup(self:Table, lookup_values:Dict[str, Any], *args, **kwargs):
+    "Find or insert a row by its lookup values and return the key."
+    return _with_fields(self._orig_lookup, lookup_values, args, kwargs)
