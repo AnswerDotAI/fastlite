@@ -8,12 +8,13 @@ Docs: https://AnswerDotAI.github.io/fastlite/core.md"""
 __all__ = ['all_dcs', 'create_mod', 'get_typ', 'diagram']
 
 # %% #9e2c051b
-from dataclasses import dataclass, field, make_dataclass, fields, Field, is_dataclass, MISSING
+from dataclasses import dataclass, fields, Field, is_dataclass, MISSING
 from typing import Any,Union,Optional, get_args
 from enum import Enum
 from inspect import get_annotations
 
 from fastcore.utils import *
+import fastcore.db as _db
 from fastcore.xml import highlight
 from fastcore.xtras import hl_md, dataclass_src
 from apsw import format_sql_value
@@ -26,46 +27,12 @@ try: from graphviz import Source
 except ImportError: pass
 
 # %% #553b4f71
-class _Getter:
-    "Abstract class with dynamic attributes providing access to DB objects"
-    def __init__(self, db): self.db = db
-    # NB: Define `__dir__` in subclass to get list of objects
-    def __repr__(self): return ", ".join(dir(self))
-    def __contains__(self, s): return (s if isinstance(s,str) else s.name) in dir(self)
-    def __iter__(self): return iter(self[dir(self)])
-    def __getitem__(self, idxs):
-        if isinstance(idxs,str): return self.db.table(idxs)
-        return [self.db.table(o) for o in idxs]
-    def __getattr__(self, k):
-        if k[0]=='_': raise AttributeError
-        return self.db[k]
-
-class _TablesGetter(_Getter):
-    def __dir__(self): return [o for o in self.db.table_names() if not o.startswith('sqlite_')]
-
 @patch(as_prop=True)
-def t(self:Database): return _TablesGetter(self)
+def t(self:Database): return _db.Tables(self, lambda: [o for o in self.table_names() if not o.startswith('sqlite_')])
 
 # %% #ea0a24f8
-class _Col:
-    def __init__(self, t, c): self.t,self.c = t,c
-    def __str__(self):  return f'"{self.t}"."{self.c}"'
-    def __repr__(self):  return self.c
-    def __iter__(self): return iter(self.c)
-
-class _ColsGetter:
-    def __init__(self, tbl): self.tbl = tbl
-    def __dir__(self): return map(repr, self())
-    def __call__(self): return [_Col(self.tbl.name,o.name) for o in self.tbl.columns]
-    def __contains__(self, s): return (s if isinstance(s,str) else s.c) in self.tbl.columns_dict
-    def __repr__(self): return ", ".join(dir(self))
-
-    def __getattr__(self, k):
-        if k[0]=='_': raise AttributeError
-        return _Col(self.tbl.name, k)
-
 @patch(as_prop=True)
-def c(self:Table|View): return _ColsGetter(self)
+def c(self:Table|View): return _db.Columns(self, lambda: self.columns_dict)
 
 # %% #0517df13
 @patch
@@ -79,36 +46,18 @@ def q(self:Database, sql: str, params=None):
 # %% #9ea731e1
 def _dataclass(self:Table|View, store=True, suf='')->type:
     "Create a `dataclass` with the types and defaults of this table or view"
-    fields = [(k, v|None, field(default=UNSET)) for k,v in self.columns_dict.items()]
-    res = make_dataclass(self.name.title()+suf, fields)
-    if store: self.cls = res
-    return res
+    return _db.record_class(self, self.columns_dict.items(), store, suf)
 
-Table.dataclass = _dataclass
+Table.dataclass = View.dataclass = _dataclass
 
 # %% #259ce2f4
-def all_dcs(db, with_views=False, store=True, suf=''):
-    "dataclasses for all objects in `db`"
-    return [_dataclass(o, store, suf) for o in list(db.t) + (db.views if with_views else [])]
+all_dcs = _db.all_dcs
 
 # %% #1e4d3e9b
-def create_mod(db, mod_fn, with_views=False, store=True, suf=''):
-    "Create module for dataclasses for `db`"
-    mod_fn = str(mod_fn)
-    if not mod_fn.endswith('.py'): mod_fn+='.py'
-    dcs = all_dcs(db, with_views, store, suf)
-    strlist = ', '.join(f'"{o.__name__}"' for o in dcs)
-    with open(mod_fn, 'w') as f:
-        print(f'__all__ = [{strlist}]', file=f)
-        print('from dataclasses import dataclass', file=f)
-        print('from fastlite.kw import UNSET', file=f)
-        for o in dcs: print(dataclass_src(o), file=f)
+create_mod = _db.create_mod
 
 # %% #3c8c703a
-@patch
-def link_dcs(self:Database, mod):
-    "Set the internal dataclass type links for tables using `mod` (created via `create_mod`)"
-    for o in mod.__all__: self.t[o.lower()].cls = getattr(mod, o)
+Database.link_dcs = _db.link_dcs
 
 # %% #18fc6235
 @patch
@@ -154,23 +103,14 @@ def selectone(
     return res[0]
 
 # %% #331d2d43
-@patch
-def set_classes(self:Database, glb):
-    "Add set all table dataclasses using types in namespace `glb`"
-    for tbl in self.t: tbl.cls = glb[tbl.name.title()]
+Database.set_classes = _db.set_classes
 
 # %% #40a61f55
-@patch
-def get_tables(self:Database, glb):
-    "Add objects for all table objects to namespace `glb`"
-    for tbl in self.t: glb[tbl.name.lower()+'s'] = tbl
+Database.get_tables = _db.get_tables
 
 # %% #e4c1c969
-class _ViewsGetter(_Getter):
-    def __dir__(self): return self.db.view_names()
-
 @patch(as_prop=True)
-def v(self:Database): return _ViewsGetter(self)
+def v(self:Database): return _db.Tables(self, self.view_names)
 
 # %% #69926385
 def _parse_typ(t): return t if not (_args:= get_args(t)) else first(_args, bool)  
