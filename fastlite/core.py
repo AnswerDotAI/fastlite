@@ -124,16 +124,18 @@ def __call__(
     as_cls:bool=True, # Convert returned dict to stored dataclass?
     xtra:dict|None=None, # Extra constraints
     **kwargs)->list:
-    "Shortcut for `rows_where` or `pks_and_rows_where`, depending on `with_pk`"
-    f = self.pks_and_rows_where if with_pk else self.rows_where
+    "Return rows, optionally paired with their primary keys or SQLite row IDs."
+    cls = getattr(self, 'cls', None) if as_cls else None
+    if not with_pk: f = self.rows_where
+    elif cls and isinstance(self, Table) and self.use_rowid: f = self.ids_and_rows_where
+    else: f = self.pks_and_rows_where
     if xtra := xtra or getattr(self, 'xtra_id', None):
         scope = ' and '.join(f"[{k}] is {format_sql_value(v)}" for k,v in xtra.items())
         where = f'{scope} and ({where})' if where else scope
-    res = f(where, where_args, order_by, limit=limit, offset=offset, select=select, **kwargs)
-    if as_cls and hasattr(self,'cls'):
-        if with_pk: res = ((k,self.cls(**v)) for k,v in res)
-        else: res = (self.cls(**o) for o in res)
-    return list(res)
+    rows = f(where, where_args, order_by, limit=limit, offset=offset, select=select, **kwargs)
+    if not cls: return list(rows)
+    if with_pk: return [(pk,cls(**row)) for pk,row in rows]
+    return [cls(**row) for row in rows]
 
 # %% #eb545526
 @patch
