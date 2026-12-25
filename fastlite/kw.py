@@ -156,9 +156,8 @@ def insert_all(
 def _insert_all(self, records, xtra, **options):
     scope = xtra or getattr(self, 'xtra_id', {})
     rows = [row | scope for r in records if (row := _process_row(r))]
-    if rows: return self._orig_insert_all(rows, upsert_scope=scope.keys() if options['upsert'] else (), **options)
-    self.result = []
-    return self
+    if not rows: return self._orig_insert_all(())
+    return self._orig_insert_all(rows, upsert_scope=scope.keys() if options['upsert'] else (), **options)
 
 def _write(self, record, kwargs, pk, upsert=False, **options):
     row = _process_row(record) | kwargs
