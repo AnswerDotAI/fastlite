@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.8
+
+### Bug Fixes
+
+- Keep synthetic row IDs out of dataclasses and clear stale insert keys ([#83](https://github.com/AnswerDotAI/fastlite/pull/83)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.7
 
 ### Bug Fixes
