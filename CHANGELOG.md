@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.9
+
+### Bug Fixes
+
+- Fix lookup and many-to-many writes with Fastlite tables ([#84](https://github.com/AnswerDotAI/fastlite/pull/84)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.8
 
 ### Bug Fixes
