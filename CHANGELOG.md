@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.10
+
+### New Features
+
+- Create row dataclasses directly from SQLite views ([#85](https://github.com/AnswerDotAI/fastlite/pull/85)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.9
 
 ### Bug Fixes
