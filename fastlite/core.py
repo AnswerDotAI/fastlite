@@ -9,7 +9,7 @@ __all__ = ['all_dcs', 'create_mod', 'get_typ', 'diagram']
 
 # %% #9e2c051b
 from dataclasses import dataclass, fields, Field, is_dataclass, MISSING
-from typing import Any,Union,Optional, get_args
+from typing import Any,Union,Optional
 from enum import Enum
 from inspect import get_annotations
 
@@ -112,18 +112,8 @@ Database.get_tables = _db.get_tables
 @patch(as_prop=True)
 def v(self:Database): return _db.Tables(self, self.view_names)
 
-# %% #69926385
-def _parse_typ(t): return t if not (_args:= get_args(t)) else first(_args, bool)  
-
 # %% #3b381e95
-def _is_enum(o): return isinstance(o, type) and issubclass(o, Enum)
-def _enum_types(e): return {type(v.value) for v in e}
-
-def get_typ(t):
-    "Get the underlying type."
-    t = _parse_typ(t) # incase Union[Enum,None]
-    if _is_enum(t) and len(types:=_enum_types(t)) == 1: return first(types)
-    return t
+get_typ = _db.get_typ
 
 # %% #6e455141
 @patch
@@ -171,10 +161,6 @@ def import_file(self:Database, table_name, file, format=None, pk=None, alter=Fal
     return tbl.insert_all(records, columns=tracker.types, pk=pk, alter=alter)
 
 # %% #cbf7f84d
-def _edge(tbl):
-    return "\n".join(f"{fk.table}:{fk.column} -> {fk.other_table}:{fk.other_column};"
-                     for fk in tbl.foreign_keys)
-
 def _row(col):
     xtra = " 🔑" if col.is_pk else ""
     bg = ' bgcolor="#ffebcd"' if col.is_pk else ""
@@ -186,12 +172,12 @@ def _tnode(tbl):
     <tr><td bgcolor="lightgray">{tbl.name}</td></tr>
 {rows}
   </table>"""
-    return f"{tbl.name} [label=<{res}>];\n"
+    edges = "\n".join(f"{fk.table}:{fk.column} -> {fk.other_table}:{fk.other_column};" for fk in tbl.foreign_keys)
+    return f"{tbl.name} [label=<{res}>];\n{edges}"
 
 # %% #b733982e
 def diagram(tbls, ratio=0.7, size="10", neato=False, render=True):
     layout = "\nlayout=neato;\noverlap=prism;\noverlap_scaling=0.5;""" if neato else ""
-    edges  = "\n".join(map(_edge,  tbls))
     tnodes = "\n".join(map(_tnode, tbls))
     
     res = f"""digraph G {{
@@ -201,8 +187,6 @@ ratio={ratio};
 node [shape=plaintext]
 
 {tnodes}
-
-{edges}
 }}
 """
     return Source(res) if render else res
