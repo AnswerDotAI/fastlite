@@ -3,7 +3,7 @@ from typing import Any,Union,Tuple,List,Iterable
 from fastcore.utils import *
 from fastcore.meta import delegates
 from inspect import signature
-from apswutils.db import Database,Table,DEFAULT,ForeignKeysType,Default,Queryable,NotFoundError
+from apswutils.db import Database,Table,DEFAULT,Default,Queryable,NotFoundError
 from apsw import SQLError, Connection
 from enum import Enum
 
@@ -81,45 +81,22 @@ def get(self:Table, pk_values: list|tuple|str|int, as_cls:bool=True, xtra:dict|N
 @patch
 def __getitem__(self:Table, pk_values): return self.get(pk_values)
 
-def _merge_columns(args, key):
-    "Keep APSW options separate from column keywords."
-    args.pop('self')
-    args[key] = {**(args[key] or {}), **args.pop('kwargs')}
-    return args
+def _split_fields(write, kwargs):
+    "Separate optional write arguments from column keywords."
+    options = {k for k,p in signature(write).parameters.items() if p.default is not p.empty}
+    return partition_dict(kwargs, lambda k,v: k in options)
 
 @patch
-def create(
-    self:Table,
-    columns: Dict[str, Any]=None, pk: Any=None, foreign_keys=None,
-    column_order: List[str]|None=None, not_null: Iterable[str]|None=None, defaults: Dict[str, Any]|None=None,
-    hash_id: str|None=None, hash_id_columns: Iterable[str]|None=None,
-    extracts: Union[Dict[str, str], List[str], NoneType]=None,
-    if_not_exists: bool = False, replace: bool = False, ignore: bool = False,
-    transform: bool = False, strict: bool = False,
-    **kwargs):
-    return self._orig_create(**_merge_columns(locals(), 'columns'))
+@delegates(Table.create, keep=True)
+def create(self:Table, columns:Dict[str, Any]=None, *args, **kwargs):
+    return _with_fields(self._orig_create, columns or {}, args, kwargs)
 
 @patch
-def transform(
-    self:Table, *,
-    types: dict|None=None, rename: dict|None=None, drop: Iterable|None=None, pk: Any|None=DEFAULT,
-    not_null: Iterable[str]|None=None, defaults: Dict[str, Any]|None=None,
-    drop_foreign_keys: Iterable[str]|None=None, add_foreign_keys: ForeignKeysType|None=None,
-    foreign_keys: ForeignKeysType|None=None,
-    column_order: List[str]|None=None, keep_table: str|None=None,
-    **kwargs) -> Table:
-    return self._orig_transform(**_merge_columns(locals(), 'types'))
-
-@patch
-def transform_sql(
-    self:Table, *,
-    types: dict|None=None, rename: dict|None=None, drop: Iterable|None=None, pk: Any|None=DEFAULT,
-    not_null: Iterable[str]|None=None, defaults: Dict[str, Any]|None=None,
-    drop_foreign_keys: Iterable[str]|None=None, add_foreign_keys: ForeignKeysType|None=None,
-    foreign_keys: ForeignKeysType|None=None,
-    column_order: List[str]|None=None, keep_table: str|None=None,
-    **kwargs) -> List[str]:
-    return self._orig_transform_sql(**_merge_columns(locals(), 'types'))
+@delegates(Table.transform, keep=True)
+def transform_sql(self:Table, *, types:dict|None=None, **kwargs) -> List[str]:
+    "Build the transform SQL, accepting column types as keywords."
+    options, fields = _split_fields(self.transform, kwargs)
+    return self._orig_transform_sql(types={**(types or {}), **fields}, **options)
 
 def _process_row(row, extra=None):
     data = asdict(row) if row is not None else {}
@@ -162,8 +139,7 @@ def _insert_all(self, records, xtra, **options):
     return self._orig_insert_all(rows, upsert_scope=scope.keys() if options['upsert'] else (), **options)
 
 def _with_fields(write, record, args, kwargs):
-    params = signature(write).parameters
-    options, fields = partition_dict(kwargs, lambda k,v: k in params)
+    options, fields = _split_fields(write, kwargs)
     if fields: record = (asdict(record) if record is not None else {}) | fields
     return write(record, *args, **options)
 
