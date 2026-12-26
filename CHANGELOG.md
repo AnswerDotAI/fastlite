@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.11
+
+### Bug Fixes
+
+- Preserve table labels and relationships when diagramming an iterator ([#86](https://github.com/AnswerDotAI/fastlite/pull/86)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.10
 
 ### New Features
