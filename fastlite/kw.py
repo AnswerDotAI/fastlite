@@ -25,22 +25,17 @@ def _open_conn(path, private, flags):
     return Connection(path, flags=flags) if flags else Connection(path)
 
 def database(
-    path,                    # File path, `':memory:'`, or existing `apsw.Connection`
-    wal:bool=True,           # Enable WAL journal mode (and `synchronous=normal`)?
-    flags=None,              # Optional `apsw` open flags
+    path,                  # File path, `':memory:'`, or existing `apsw.Connection`
+    wal:bool=True,         # Set `synchronous=normal` alongside `apsw.bestpractice`'s WAL mode?
+    flags=None,            # Optional `apsw` open flags
     *,
-    private:bool=False,      # Create parent dir and DB file with `fastcore.xtras.private_mode`?
-    busy_timeout:int=5000,   # Milliseconds to wait on a locked database (`0` disables)
-    foreign_keys:bool=False, # Enforce `PRAGMA foreign_keys=on`?
+    private:bool=False,    # Create parent dir and DB file with `fastcore.xtras.private_mode`?
+    busy_timeout:int=5000, # Milliseconds to wait on a locked database (`0` disables; `None` keeps `apsw` default)
 )->Any:
     conn = path if isinstance(path, Connection) else _open_conn(path, private, flags)
-    if busy_timeout: conn.set_busy_timeout(busy_timeout)
-    db = Database(conn)
-    if wal and str(path) != ':memory:':
-        db.enable_wal()
-        db.execute('pragma synchronous=normal')
-    if foreign_keys: db.execute('pragma foreign_keys=on')
-    return db
+    if busy_timeout is not None: conn.set_busy_timeout(busy_timeout)
+    if wal and conn.filename and not conn.readonly('main'): conn.pragma('synchronous', 'normal')
+    return Database(conn)
 
 @patch
 def backup(
