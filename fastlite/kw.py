@@ -1,6 +1,8 @@
 from dataclasses import MISSING
 from typing import Any,Union,Tuple,List,Iterable
 from fastcore.utils import *
+from contextlib import closing
+from fastcore.xtras import atomic_save, mkdir_private, private_mode
 from fastcore.meta import delegates, split_kwargs
 from apswutils.db import Database,Table,DEFAULT,Default,Queryable,NotFoundError
 from apsw import SQLError, Connection
@@ -12,13 +14,40 @@ class MissingPrimaryKey(Exception): pass
 
 opt_bool = Union[bool, Default, None]
 
-def database(path, wal=True, flags=None)->Any:
-    path = Path(path)
-    path.parent.mkdir(exist_ok=True)
-    conn_or_path = Connection(str(path), flags=flags) if flags else path
-    db = Database(conn_or_path)
-    if wal: db.enable_wal()
-    return db
+def _open_conn(path, private, flags):
+    if str(path) != ':memory:':
+        p = Path(path).expanduser()
+        if private:
+            mkdir_private(p.parent)
+            os.close(os.open(p, os.O_CREAT | os.O_RDWR, private_mode(p.parent)))
+        else: p.parent.mkdir(parents=True, exist_ok=True)
+        path = str(p)
+    return Connection(path, flags=flags) if flags else Connection(path)
+
+def database(
+    path,                  # File path, `':memory:'`, or existing `apsw.Connection`
+    wal:bool=True,         # Set `synchronous=normal` alongside `apsw.bestpractice`'s WAL mode?
+    flags=None,            # Optional `apsw` open flags
+    *,
+    private:bool=False,    # Create parent dir and DB file with `fastcore.xtras.private_mode`?
+    busy_timeout:int=5000, # Milliseconds to wait on a locked database (`0` disables; `None` keeps `apsw` default)
+)->Any:
+    conn = path if isinstance(path, Connection) else _open_conn(path, private, flags)
+    if busy_timeout is not None: conn.set_busy_timeout(busy_timeout)
+    if wal and conn.filename and not conn.readonly('main'): conn.pragma('synchronous', 'normal')
+    return Database(conn)
+
+@patch
+def backup(
+    self:Database,
+    path:str|Path,      # Destination SQLite file path
+    private:bool=False, # Create backup file with `fastcore.xtras.private_mode`?
+)->Path:
+    "Write a consistent standalone SQLite backup atomically via `apsw` online backup"
+    path = Path(path).expanduser()
+    with atomic_save(path, private=private) as f, closing(Connection(f.name)) as dest:
+        with dest.backup('main', self.conn, 'main') as b: b.step()
+    return path
 
 @patch
 def xtra(self:Table, **kwargs):
