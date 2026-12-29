@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.12
+
+### New Features
+
+- Add private permissions, `busy_timeout`, and atomic backup ([#87](https://github.com/AnswerDotAI/fastlite/pull/87)), thanks to [@KeremTurgutlu](https://github.com/KeremTurgutlu)
+
+
 ## 0.2.11
 
 ### Bug Fixes
