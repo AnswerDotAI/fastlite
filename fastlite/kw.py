@@ -46,6 +46,8 @@ def backup(
     "Write a consistent standalone SQLite backup atomically via `apsw` online backup"
     path = Path(path).expanduser()
     with atomic_save(path, private=private) as f, closing(Connection(f.name)) as dest:
+        dest.pragma('journal_mode', 'delete')
+        dest.pragma('synchronous', 'normal')
         with dest.backup('main', self.conn, 'main') as b: b.step()
     return path
 
