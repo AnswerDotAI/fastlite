@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.13
+
+### New Features
+
+- Avoid WAL double-write in `Database.backup` ([#88](https://github.com/AnswerDotAI/fastlite/pull/88)), thanks to [@KeremTurgutlu](https://github.com/KeremTurgutlu)
+
+
 ## 0.2.12
 
 ### New Features
