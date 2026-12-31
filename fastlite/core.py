@@ -15,6 +15,7 @@ from inspect import get_annotations
 
 from fastcore.utils import *
 import fastcore.db as _db
+from fastcore.meta import delegates
 from fastcore.xml import highlight
 from fastcore.xtras import hl_md, dataclass_src
 from apsw import format_sql_value
@@ -117,30 +118,21 @@ get_typ = _db.get_typ
 
 # %% #6e455141
 @patch
+@delegates(Database.create_table)
 def create(
     self: Database,
     cls=None,  # Dataclass to create table from
     name=None,  # Name of table to create
     pk='id',  # Column(s) to use as a primary key
-    foreign_keys=None,  # Foreign key definitions
-    defaults=None,  # Database table defaults
-    column_order=None,  # Which columns should come first
-    not_null=None,  # Columns that should be created as ``NOT NULL``
-    hash_id=None,  # Column to be used as a primary key using hash
-    hash_id_columns=None,  # Columns used when calculating hash
-    extracts=None,  # Columns to be extracted during inserts
-    if_not_exists=False,  # Use `CREATE TABLE IF NOT EXISTS`
-    replace=False,  # Drop and replace table if it already exists
-    ignore=True,  # Silently do nothing if table already exists
-    transform=False,  # If table exists transform it to fit schema
-    strict=False,  # Apply STRICT mode to table
+    *,
+    ignore=True,  # Return an existing table unchanged unless transforming
+    **kwargs
 ):
-    "Create table from `cls`, default name to snake-case version of class name"
-    options = {k:v for k,v in locals().items() if k not in ('self', 'cls', 'name')}
+    "Create a table from `cls`, using the snake-case class name by default."
     flexiclass(cls)
     if name is None: name = camel2snake(cls.__name__)
     typs = {o.name: get_typ(o.type) for o in fields(cls)}
-    res = self.create_table(name, typs, **options)
+    res = self.create_table(name, typs, pk=pk, ignore=ignore, **kwargs)
     res.cls = cls
     return res
 
