@@ -37,7 +37,7 @@ def c(self:Table|View): return _db.Columns(self, lambda: self.columns_dict)
 
 # %% #0517df13
 @patch
-def __str__(self:Table|View): return f'"{self.name}"'
+def __str__(self:Table|View): return _db.quote_ident(self.name)
 
 # %% #e01bfada
 @patch
@@ -80,7 +80,7 @@ def __call__(
     elif cls and isinstance(self, Table) and self.use_rowid: f = self.ids_and_rows_where
     else: f = self.pks_and_rows_where
     if xtra := xtra or getattr(self, 'xtra_id', None):
-        scope = ' and '.join(f"[{k}] is {format_sql_value(v)}" for k,v in xtra.items())
+        scope = ' and '.join(f"{_db.quote_ident(k)} is {format_sql_value(v)}" for k,v in xtra.items())
         where = f'{scope} and ({where})' if where else scope
     rows = f(where, where_args, order_by, limit=limit, offset=offset, select=select, **kwargs)
     if not cls: return list(rows)
