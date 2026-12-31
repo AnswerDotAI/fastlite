@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.15
+
+### Bug Fixes
+
+- Escape embedded quotes in SQLite table, view and column names ([#90](https://github.com/AnswerDotAI/fastlite/pull/90)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.14
 
 ### Breaking Changes
