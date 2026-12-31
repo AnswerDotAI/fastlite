@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.2.14
+
+### Breaking Changes
+
+- Require keywords for Database.create options after pk ([#89](https://github.com/AnswerDotAI/fastlite/pull/89)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.2.13
 
 ### New Features
